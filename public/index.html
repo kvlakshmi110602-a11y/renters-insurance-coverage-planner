@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Renters Insurance Coverage Planner</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:920px;padding:0 1rem;line-height:1.55;color:#1a1515}
+ .sub{color:#5b4f4f} form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.9rem 1.2rem;margin:1.4rem 0}
+ label{display:grid;gap:.3rem;font-weight:600;font-size:.92rem} input,select{padding:.55rem .7rem;border:1px solid #b9a9a3;border-radius:8px;font:inherit}
+ label.check{display:flex;align-items:center;gap:.5rem} label.check input{width:1.1rem;height:1.1rem}
+ :focus-visible{outline:3px solid #b3121a;outline-offset:2px}
+ .card{border:1px solid #e3d9d4;border-radius:14px;padding:1.1rem 1.3rem;margin:1rem 0}
+ table{border-collapse:collapse;width:100%} th,td{text-align:left;padding:.45rem .6rem;border-bottom:1px solid #e3d9d4}
+ td:not(:first-child),th:not(:first-child){text-align:right} .warn{background:#fbe4e1;border-radius:8px;padding:.6rem .9rem}
+</style></head><body><main>
+<h1>Renters Insurance Coverage Planner</h1>
+<p class="sub">Your landlord's policy covers the building — not your belongings or your liability. Add up what you own, then see whether your limit, liability cover, loss-of-use cover, and jewelry sublimit actually match, and exactly how each factor builds the sample premium. Illustrative sample model only — not a quote from any insurer and not insurance advice.</p>
+<form id="plan" aria-label="Belongings and coverage inputs"></form>
+<p id="error" role="alert" hidden></p>
+<section id="results" aria-live="polite" aria-label="Coverage planner results"></section>
+</main><script>
+const SELECTS=[
+ ["buildingType","Building type",[["apartment","Apartment"],["condo","Condo"],["house","House"],["dorm","Dorm"]]],
+ ["deductibleCents","Deductible",[[25000,"$250"],[50000,"$500"],[100000,"$1,000"],[250000,"$2,500"]]],
+ ["liabilityLimitCents","Liability limit",[[10000000,"$100,000"],[30000000,"$300,000"],[50000000,"$500,000"],[100000000,"$1,000,000"]]]];
+const NUMBERS=[["furnitureCents","Furniture ($)",100],["electronicsCents","Electronics ($)",100],
+ ["clothingCents","Clothing ($)",100],["kitchenCents","Kitchen & household ($)",100],
+ ["otherBelongingsCents","Other belongings ($)",100],["currentPropertyLimitCents","Current property limit ($)",500],
+ ["assetsToProtectCents","Assets to protect ($)",1000],["lossOfUseLimitCents","Loss-of-use limit ($)",100],
+ ["monthlyRentCents","Monthly rent ($)",50],["extraLivingMonthlyCents","Extra living costs if displaced ($/mo)",50],
+ ["jewelryValueCents","Jewelry value ($)",100],["jewelrySublimitCents","Jewelry theft sublimit ($)",100],
+ ["emergencyFundCents","Emergency fund ($)",100],["depreciationPct","ACV depreciation (%)",1],
+ ["claimsLast5Years","Claims in last 5 years",1]];
+const CHECKS=[["replacementCost","Replacement-cost cover (off = actual cash value)"],
+ ["hasSecuritySystem","Security system"],["bundleDiscount","Bundle renters + auto"]];
+const money=c=>"$"+(c/100).toLocaleString(undefined,{maximumFractionDigits:c%100?2:0});
+const form=document.getElementById("plan"); let defaults={};
+function field(labelText,control){const l=document.createElement("label");l.textContent=labelText;l.append(control);return l;}
+async function init(){
+ defaults=(await (await fetch("/api/defaults")).json()).defaultPlan;
+ for(const [name,label,opts] of SELECTS){const s=document.createElement("select");s.name=name;
+  for(const [v,t] of opts){const o=document.createElement("option");o.value=v;o.textContent=t;s.append(o);}
+  s.value=defaults[name];form.append(field(label,s));}
+ for(const [name,label,step] of NUMBERS){const i=document.createElement("input");
+  i.type="number";i.name=name;i.step=step;i.min=0;
+  i.value=name.endsWith("Cents")?defaults[name]/100:defaults[name];form.append(field(label,i));}
+ for(const [name,label] of CHECKS){const i=document.createElement("input");i.type="checkbox";i.name=name;i.checked=defaults[name];
+  const l=field("",i);l.className="check";l.append(document.createTextNode(label));form.append(l);}
+ form.addEventListener("input",update);update();
+}
+function readPlan(){const p={};
+ for(const [name] of SELECTS){const v=form.elements[name].value;p[name]=name==="buildingType"?v:+v;}
+ for(const [name] of NUMBERS){const v=parseFloat(form.elements[name].value)||0;p[name]=name.endsWith("Cents")?Math.round(v*100):v;}
+ for(const [name] of CHECKS)p[name]=form.elements[name].checked;return p;}
+async function update(){
+ const res=await fetch("/api/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(readPlan())});
+ const data=await res.json();const err=document.getElementById("error");
+ if(!res.ok){err.hidden=false;err.textContent="Please fix: "+Object.entries(data.fields||{}).map(([k,v])=>k+" "+v).join("; ");return;}
+ err.hidden=true;render(data.analysis,data.sensitivity);
+}
+function table(head,rows){return "<table><thead><tr>"+head.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+
+ rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("")+"</tbody></table>";}
+function render(a,s){
+ const steps=[["Base premium ("+money(a.premium.baseCents)+")","—",money(a.premium.baseCents)]]
+  .concat(a.premium.steps.map(st=>[st.label+" — "+st.note,"×"+st.factor.toFixed(3),
+    (st.deltaCents>=0?"+":"−")+money(Math.abs(st.deltaCents))+" → "+money(st.runningCents)]));
+ document.getElementById("results").innerHTML=
+ "<div class='card'><h2>Coverage score: "+a.score+"/100 ("+a.status.replace(/-/g," ")+")</h2>"+
+ table(["Check","Your cover","Recommended"],[
+  ["Belongings ("+money(a.inventoryCents)+" inventory, "+Math.round(a.coverageRatio*100)+"% covered)",
+   money(a.plan.currentPropertyLimitCents),money(a.recommendedLimitCents)],
+  ["Liability",money(a.plan.liabilityLimitCents),money(a.recommendedLiabilityCents)],
+  ["Loss of use ("+(a.lossOfUseMonths===null?"—":a.lossOfUseMonths.toFixed(1))+" months)",
+   money(a.plan.lossOfUseLimitCents),money(a.recommendedLossOfUseCents)+" (6 months)"],
+  ["Jewelry vs theft sublimit",money(a.plan.jewelrySublimitCents),money(a.plan.jewelryValueCents)+" (schedule the gap)"]])+
+ "<p>Total loss today: policy pays <strong>"+money(a.totalLossPayoutCents)+"</strong>; you absorb <strong>"+
+ money(a.totalLossOutOfPocketCents)+"</strong>. Belongings at actual cash value: "+money(a.acvCents)+".</p></div>"+
+ "<div class='card'><h2>Sample premium: "+money(a.premium.annualCents)+"/year ("+money(a.premium.monthlyCents)+"/month)</h2>"+
+ table(["Step","Factor","Change → running total"],steps)+"</div>"+
+ "<div class='card'><h2>What each fix costs</h2>"+
+ table(["Change","Premium change","New score"],[
+  ["Raise property limit to "+money(a.recommendedLimitCents),signed(s.raiseLimitToRecommended.premiumDeltaCents)+"/yr",s.raiseLimitToRecommended.score],
+  ["Raise liability to "+money(a.recommendedLiabilityCents),signed(s.raiseLiabilityToRecommended.premiumDeltaCents)+"/yr",s.raiseLiabilityToRecommended.score],
+  [s.settlementBasis.label,signed(s.settlementBasis.premiumDeltaCents)+"/yr",s.settlementBasis.score],
+  ["Schedule jewelry ("+money(a.jewelryGapCents)+" gap)","+"+money(a.jewelrySchedulingCostCents)+"/yr","—"]])+
+ table(["Deductible","Premium","Affordable from emergency fund?"],
+  s.deductibles.map(d=>[money(d.deductibleCents),money(d.annualPremiumCents)+"/yr",d.affordable?"Yes":"No"]))+"</div>"+
+ a.warnings.map(w=>"<p class='warn'>"+w+"</p>").join("")+
+ "<p class='sub'>"+a.disclaimer+"</p>";
+}
+function signed(c){return (c>=0?"+":"−")+money(Math.abs(c));}
+init();
+</script></body></html>
