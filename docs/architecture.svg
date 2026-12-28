@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="220" viewBox="0 0 980 220" role="img" aria-label="Architecture: planner UI sends inputs to POST /api/analyze, lib/renters.js computes inventory gap, ACV, liability, loss of use, jewelry sublimit, score and premium steps; sensitivity reruns analyze; scenarios are stored in memory.">
+  <rect width="980" height="220" fill="#f7f5f2"/>
+  <g font-family="system-ui, sans-serif" font-size="15" fill="#1a1515">
+    <g>
+      <rect x="20" y="60" width="170" height="90" rx="12" fill="#ffffff" stroke="#b3121a" stroke-width="2"/>
+      <text x="105" y="98" text-anchor="middle" font-weight="700">Planner UI</text>
+      <text x="105" y="122" text-anchor="middle" font-size="13">React + TypeScript</text>
+    </g>
+    <text x="205" y="110" font-size="22">→</text>
+    <g>
+      <rect x="235" y="60" width="190" height="90" rx="12" fill="#ffffff" stroke="#b3121a" stroke-width="2"/>
+      <text x="330" y="98" text-anchor="middle" font-weight="700">POST /api/analyze</text>
+      <text x="330" y="122" text-anchor="middle" font-size="13">Node.js REST API · 400s</text>
+    </g>
+    <text x="440" y="110" font-size="22">→</text>
+    <g>
+      <rect x="470" y="60" width="220" height="90" rx="12" fill="#b3121a"/>
+      <text x="580" y="92" text-anchor="middle" font-weight="700" fill="#ffffff">lib/renters.js</text>
+      <text x="580" y="116" text-anchor="middle" font-size="13" fill="#ffffff">inventory · ACV · score · premium</text>
+    </g>
+    <text x="705" y="110" font-size="22">→</text>
+    <g>
+      <rect x="735" y="60" width="225" height="90" rx="12" fill="#ffffff" stroke="#b3121a" stroke-width="2"/>
+      <text x="847" y="92" text-anchor="middle" font-weight="700">Sensitivity + scenarios</text>
+      <text x="847" y="116" text-anchor="middle" font-size="13">rerun analyze · in-memory REST</text>
+    </g>
+    <text x="490" y="195" text-anchor="middle" font-size="13" fill="#5b4f4f">Sample data only — not a quote or insurance advice · 16/16 tests pass</text>
+  </g>
+</svg>
